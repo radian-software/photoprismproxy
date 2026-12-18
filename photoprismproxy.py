@@ -8,6 +8,7 @@ from typing import Tuple
 from urllib.parse import urlencode
 
 import dotenv
+import filetype
 import flask
 import requests
 
@@ -57,6 +58,15 @@ class PhotoPrism:
             h = hashlib.sha1()
             h.update(data)
             hashes.append(h.hexdigest())
+            # We have to double check what the actual image contents
+            # are, instead of trusting the file extension. If you try
+            # to upload a PNG to PhotoPrism when the file extension
+            # says it's a JPEG, then it will reject the upload. Also
+            # it won't even tell you so, it'll just say 0 files
+            # uploaded, you have to check the server logs.
+            ext = filetype.guess_extension(data)
+            if not ext:
+                ext = Path(photo.filename).suffix.removeprefix(".")
             # The filename is actually critical here. The reason why is a giant
             # mess. It's because PhotoPrism (still, in 2026) doesn't offer any
             # way to control the sorting of albums in a reasonable way. You can
@@ -91,7 +101,7 @@ class PhotoPrism:
                 headers=self.headers,
                 files={
                     "files": (
-                        f"proxy_upload_n{idx:05d}" + Path(photo.filename).suffix,
+                        f"proxy_upload_n{idx:05d}.{ext}",
                         io.BytesIO(data),
                     ),
                 },
